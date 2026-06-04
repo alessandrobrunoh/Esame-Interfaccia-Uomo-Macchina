@@ -1,0 +1,5 @@
+<div id="Grafana_1" data-tchmi-type="TcHmi.Controls.System.TcHmiContent" data-tchmi-top="0" data-tchmi-left="0" data-tchmi-width="1153" data-tchmi-height="834">
+
+<div id="TcHmiIFrame_1" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiIFrame" data-tchmi-height="782" data-tchmi-height-unit="px" data-tchmi-left="0" data-tchmi-left-unit="px" data-tchmi-top="0" data-tchmi-top-unit="px" data-tchmi-width="1148" data-tchmi-width-unit="px" data-tchmi-src="https://192.168.1.23:3000/?orgId=1&amp;from=now-6h&amp;to=now&amp;timezone=browser">
+</div>
+</div>

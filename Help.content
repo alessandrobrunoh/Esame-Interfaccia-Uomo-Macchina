@@ -1,0 +1,153 @@
+<div id="Help_1" data-tchmi-type="TcHmi.Controls.System.TcHmiContent" data-tchmi-top="0" data-tchmi-left="0" data-tchmi-width="800" data-tchmi-height="640">
+
+<div id="TcHmiTextblock_2" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-height="865" data-tchmi-height-unit="px" data-tchmi-left="0" data-tchmi-left-unit="px" data-tchmi-top="0" data-tchmi-top-unit="px" data-tchmi-width="638" data-tchmi-width-unit="px" data-tchmi-word-wrap="true" data-tchmi-text="
+Relazione Tecnica – Integrazione TwinCAT HMI e Grafana
+
+1. Obiettivo del progetto
+L’obiettivo del progetto è stato realizzare un’interfaccia HMI (Human Machine Interface) basata su TwinCAT HMI, integrando dashboard Grafana per la visualizzazione dei dati di processo e rendendo l’applicazione accessibile da dispositivi remoti tramite protocollo HTTPS.
+
+2. Ambiente di sviluppo
+Software utilizzato:
+- TwinCAT 3 XAE (eXtended Automation Engineering)
+- TwinCAT HMI Engineering 1.12.762.57
+- TwinCAT HMI Server 1.12.762.57
+- Grafana
+- Oracle VirtualBox
+- Windows 10 (Virtual Machine)
+
+3. Architettura del sistema
+Il sistema è stato realizzato all’interno di una macchina virtuale Windows 10 eseguita tramite Oracle VirtualBox.
+
+L’applicazione HMI è composta da:
+- TwinCAT HMI Server
+- Dashboard Grafana integrate nell’interfaccia HMI
+- Accesso remoto tramite browser web
+
+4. Configurazione HTTPS
+Per consentire l’accesso remoto in modo sicuro è stato configurato il protocollo HTTPS.
+
+Endpoint configurati:
+- HTTP: 2010
+- HTTPS: 2020
+
+Certificati:
+È stato utilizzato il sistema di certificati integrato di TwinCAT HMI.
+
+Nella sezione `TcHmiSrv → Security` sono stati configurati:
+- Certificato server
+- Chiave privata
+- Certificato Root Self-Signed
+
+Questi elementi sono necessari per l’esposizione dell’applicazione tramite HTTPS.
+Il browser segnala inizialmente il certificato come non attendibile poiché autofirmato (self-signed), comportamento previsto in ambiente di sviluppo.
+
+Esempio di creazione di un certificato SSL self-signed tramite PowerShell (Windows):
+```powershell
+New-SelfSignedCertificate \
+  -DnsName "192.168.1.23" \
+  -CertStoreLocation "cert:\LocalMachine\My" \
+  -FriendlyName "TwinCAT HMI HTTPS" \
+  -NotAfter (Get-Date).AddYears(5)
+```
+
+Per esportare il certificato in formato `.cer`:
+```powershell
+$cert = Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.FriendlyName -eq "TwinCAT HMI HTTPS" }
+Export-Certificate -Cert $cert -FilePath "C:\Certificati\TwinCATHMI.cer"
+```
+
+Per esportare anche la chiave privata in formato `.pfx`:
+```powershell
+$pwd = ConvertTo-SecureString -String "Password123!" -Force -AsPlainText
+Export-PfxCertificate -Cert $cert -FilePath "C:\Certificati\TwinCATHMI.pfx" -Password $pwd
+```
+
+Nota: questi comandi sono un esempio pratico su Windows; nel progetto è stato comunque utilizzato il sistema integrato di certificati di TwinCAT HMI.
+
+5. Accesso remoto
+La macchina virtuale inizialmente utilizzava una configurazione di rete NAT, che impediva l’accesso da dispositivi esterni.
+
+Soluzione:
+La scheda di rete VirtualBox è stata riconfigurata in modalità Bridged Adapter, ottenendo un indirizzo IP appartenente alla rete locale:
+- 192.168.1.23
+
+Questo ha permesso l’accesso remoto tramite:
+- https://192.168.1.23:2020
+
+6. Gestione CORS e Allowed Origins
+Dopo l’attivazione dell’accesso remoto compariva l’errore:
+- 400 Bad Request
+- Disallowed Origin
+
+Causa:
+TwinCAT HMI blocca, per motivi di sicurezza, le richieste provenienti da origini non autorizzate.
+
+Soluzione:
+Nella configurazione `TcHmiSrv → Security → Allowed Origins` sono state aggiunte le origini autorizzate per consentire l’accesso da host remoti.
+
+7. Integrazione Grafana
+Problema iniziale:
+Grafana era configurato per essere raggiunto tramite:
+- http://localhost:3000
+
+Questa configurazione funzionava solo all’interno della macchina virtuale. Da remoto, il browser tentava infatti di raggiungere `localhost` sul computer client e non sulla VM.
+
+Abilitazione dell’embedding Grafana:
+Per consentire l’inclusione delle dashboard Grafana all’interno di TwinCAT HMI tramite `iframe`, è stato necessario creare un nuovo file nella cartella di configurazione di GrafanaLabs:
+- `custom.ini`
+
+Abilitando:
+- `[security]`
+- `allow_embedding = true`
+
+Se ancora non funziona, aggiungere anche l’impostazione necessaria a rimuovere l’header HTTP:
+- `X-Frame-Options: deny`
+
+Questo header impedirebbe il caricamento di Grafana all’interno di pagine esterne.
+
+8. Firewall
+Per consentire l’accesso remoto sono state aperte le porte:
+- 2010
+- 2020
+- 3000
+
+tramite il firewall di Windows.
+
+Esempio di apertura porte tramite Prompt dei comandi (`netsh`):
+```cmd
+netsh advfirewall firewall add rule name="TwinCAT HMI HTTP" dir=in action=allow protocol=TCP localport=2010
+netsh advfirewall firewall add rule name="TwinCAT HMI HTTPS" dir=in action=allow protocol=TCP localport=2020
+netsh advfirewall firewall add rule name="Grafana" dir=in action=allow protocol=TCP localport=3000
+```
+
+In alternativa, tramite PowerShell:
+```powershell
+New-NetFirewallRule -DisplayName "TwinCAT HMI HTTP" -Direction Inbound -Protocol TCP -LocalPort 2010 -Action Allow
+New-NetFirewallRule -DisplayName "TwinCAT HMI HTTPS" -Direction Inbound -Protocol TCP -LocalPort 2020 -Action Allow
+New-NetFirewallRule -DisplayName "Grafana" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
+```
+
+9. Risultato finale
+Al termine della configurazione è stato ottenuto:
+- Deploy corretto del progetto TwinCAT HMI
+- Accesso remoto tramite browser
+- Comunicazione HTTPS funzionante
+- Dashboard Grafana integrate nell’HMI
+- Accesso da altri dispositivi della rete locale
+- Gestione delle policy di sicurezza (certificati e Allowed Origins)
+- Supporto all’embedding di Grafana all’interno dell’applicazione HMI
+">
+
+<script data-tchmi-target-attribute="data-tchmi-border-color" type="application/json">
+{
+  "color": "rgba(255, 255, 255, 1)"
+}
+</script>
+
+<script data-tchmi-target-attribute="data-tchmi-text-color" type="application/json">
+{
+  "color": "rgba(255, 255, 255, 1)"
+}
+</script>
+</div>
+</div>
